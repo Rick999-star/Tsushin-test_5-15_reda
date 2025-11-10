@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>実力テスト 第2回 - レーダー学習</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Noto Sans JP', sans-serif;
+            background-color: #f4f7f6;
+        }
+        /* 正解・不正解のスタイル */
+        .correct-card {
+            border: 2px solid #10b981; /* green-500 */
+            box-shadow: 0 4px 12px rgba(16, 185, 129, 0.1);
+        }
+        .incorrect-card {
+            border: 2px solid #ef4444; /* red-500 */
+            box-shadow: 0 4px 12px rgba(239, 68, 68, 0.1);
+        }
+        .answer-display {
+            background-color: #fdfdfd;
+        }
+    </style>
+</head>
+<body class="py-10 px-4">
+    <div class="max-w-3xl mx-auto">
+        <h1 class="text-3xl font-bold text-gray-800 mb-6 text-center">実力テスト 第2回 (20問)</h1>
+
+        <!-- スコア表示欄 -->
+        <div id="score-container" class="hidden sticky top-0 bg-white shadow-md z-10 p-4 rounded-lg mb-6 text-center border-t-4 border-purple-500">
+            <span id="score-text" class="text-2xl font-bold text-gray-800"></span>
+        </div>
+
+        <!-- 質問コンテナ -->
+        <form id="test-form">
+            <div id="questions-container" class="space-y-6">
+                <!-- 質問はJSによってここに挿入されます -->
+            </div>
+        </form>
+
+        <!-- 採点ボタン -->
+        <div class="text-center mt-10">
+            <button id="grade-button"
+                    class="bg-purple-600 text-white font-bold py-3 px-8 rounded-lg text-lg transition duration-300 hover:bg-purple-700 shadow-lg hover:shadow-xl">
+                採点する
+            </button>
+        </div>
+
+        <!-- トップへ戻るリンク -->
+        <div class="text-center mt-6">
+            <a href="index.html"
+               class="inline-block bg-gray-600 text-white font-bold py-3 px-6 rounded-lg transition duration-300 hover:bg-gray-700 shadow-md">
+                トップページに戻る
+            </a>
+        </div>
+    </div>
+
+    <script>
+        // 実力テスト第2回データ
+        const testQuestions = [
+            {
+              "type": "multiple_choice",
+              "questionText": "レーダーの距離計算式「距離 = (電波の速さ $\\times$ 時間) ÷ 2」で、時間が 65 [µs] の場合、距離はいくらですか？ (電波の速さ = 3$\\times$10^8 m/s)",
+              "options": ["19,500 m", "9,750 m", "6,500 m", "3,250 m"],
+              "correctAnswer": "9,750 m",
+              "explanation": "距離 = (300,000,000 $\\times$ 0.000065) / 2 = 19,500 / 2 = 9,750 m。"
+            },
+            {
+              "type": "fill_in_the_blank",
+              "questionText": "電波の速さは光速とほぼ同じで、秒速約 [ ... ] [m] です。",
+              "keywords": ["300000000", "300,000,000", "3億", "3*10^8", "3x10^8"],
+              "explanation": "光速は約 3 $\\times$ 10^8 m/s です。"
+            },
+            {
+              "type": "multiple_choice",
+              "questionText": "同一方位にある、近接した2つの物標を分離して識別する能力を何と呼びますか？",
+              "options": ["方位分解能", "距離分解能", "最小探知距離", "近接識別能力"],
+              "correctAnswer": "距離分解能",
+              "explanation": "資料1ページ目の定義です。ポイントは「同一方位」と「距離」です。"
+            },
+            {
+              "type": "multiple_choice",
+              "questionText": "同一距離にある、近接した2つの物標を分離して識別する能力を何と呼びますか？",
+              "options": ["方位分解能", "距離分解能", "最小探知距離", "角度識別能力"],
+              "correctAnswer": "方位分解能",
+              "explanation": "ポイントは「同一距離」と「方位（角度）」です。"
+            },
+            {
+              "type": "fill_in_the_blank",
+              "questionText": "パルスレーダーで距離を測る際、電波の [ ... ] 時間を計測します。",
+              "keywords": ["往復", "往復にかかる"],
+              "explanation": "電波が発射されてから物標に当たり、反射波が戻ってくるまでの往復時間を利用します。"
+            },
+            {
+              "type": "multiple_choice",
+              "questionText": "パルスレーダーにおいて、電波の往復時間が 80 [µs] であった場合、物標までの距離はいくらですか？",
+              "options": ["8,000 [m]", "12,000 [m]", "24,000 [m]", "16,000 [m]"],
+              "correctAnswer": "12,000 [m]",
+              "explanation": "距離 = (300,000,000 m/s $\\times$ 0.000080 s) / 2 = 12,000 m。"
+            },
+            {
+              "type": "multiple_choice",
+              "questionText": "物標までの距離が 6,000 [m] である場合、電波の往復時間はいくらですか？",
+              "options": ["20 [µs]", "30 [µs]", "40 [µs]", "60 [µs]"],
+              "correctAnswer": "40 [µs]",
+              "explanation": "時間 = (距離 $\\times$ 2) / 光速 = (6,000 m $\\times$ 2) / 300,000,000 m/s = 0.00004 s = 40 µs。"
+            },
+            {
+              "type": "fill_in_the_blank",
+              "questionText": "物標までの距離が 3,000 [m] である場合、電波の往復時間は [ ... ] [µs] です。",
+              "keywords": ["20"],
+              "explanation": "時間 = (距離 $\\times$ 2) / 光速 = (3,000 m $\\times$ 2) / 300,000,000 m/s = 0.00002 s = 20 µs。"
+            },
+            {
+              "type": "multiple_choice",
+              "questionText": "距離分解能を決定する主な要因は何ですか？",
+              "options": ["アンテナのビーム幅", "送信出力", "パルス幅", "電波の周波数"],
+              "correctAnswer": "パルス幅",
+              "explanation": "パルス幅が距離分解能の性能を主に左右します。"
+            },
+            {
+              "type": "multiple_choice",
+              "questionText": "方位分解能を決定する主な要因は何ですか？",
+              "options": ["アンテナのビーム幅", "送信出力", "パルス幅", "電波の周波数"],
+              "correctAnswer": "アンテナのビーム幅",
+              "explanation": "アンテナのビーム幅（鋭さ）が方位分解能の性能を主に左右します。"
+            },
+            {
+              "type": "fill_in_the_blank",
+              "questionText": "パルス幅を短くすると、距離分解能は [ ... ] なります。（良くなる/悪くなる）",
+              "keywords": ["良く", "よく", "高く", "良く（値は小さく）"],
+              "explanation": "パルス幅が短いほど、より近い物体を分離できるため、性能は良くなります。"
+            },
+            {
+              "type": "multiple_choice",
+              "questionText": "RADARの略称のうち、「Ranging」が示す意味として最も近いものはどれですか？",
+              "options": ["検知", "方位", "測距（距離測定）", "無線"],
+              "correctAnswer": "測距（距離測定）",
+              "explanation": "Rangingは距離を測定すること（測距）を意味します。"
+            },
+            {
+              "type": "fill_in_the_blank",
+              "questionText": "電波は [ ... ] 波の一種です。",
+              "keywords": ["電磁波", "電磁"],
+              "explanation": "電波は、光やX線などと同じ電磁波の仲間です。"
+            },
+            {
+              "type": "multiple_choice",
+              "questionText": "レーダーの「最小探知距離」より内側（近く）の物標を探知できない主な理由は何ですか？",
+              "options": ["電波が弱すぎるため", "電波が速すぎるため", "パルスの送信中に反射波が戻ってきてしまうため", "物標が小さすぎるため"],
+              "correctAnswer": "パルスの送信中に反射波が戻ってきてしまうため",
+              "explanation": "送信している間は受信ができません。近すぎると送信が終わる前に反射波が戻るため、探知できません。"
+            },
+            {
+              "type": "multiple_choice",
+              "questionText": "パルスレーダーにおいて、電波の往復時間が 120 [µs] であった場合、物標までの距離はいくらですか？",
+              "options": ["12,000 [m]", "18,000 [m]", "24,000 [m]", "36,000 [m]"],
+              "correctAnswer": "18,000 [m]",
+              "explanation": "距離 = (300,000,000 m/s $\\times$ 0.000120 s) / 2 = 18,000 m。"
+            },
+            {
+              "type": "fill_in_the_blank",
+              "questionText": "パルスレーダーにおいて、電波の往復時間が 30 [µs] であった場合、物標までの距離は [ ... ] [m] です。",
+              "keywords": ["4500", "4,500"],
+              "explanation": "距離 = (300,000,000 m/s $\\times$ 0.000030 s) / 2 = 4,500 m。"
+            },
+            {
+              "type": "multiple_choice",
+              "questionText": "物標までの距離が 1,500 [m] である場合、電波の往復時間はいくらですか？",
+              "options": ["5 [µs]", "10 [µs]", "15 [µs]", "20 [µs]"],
+              "correctAnswer": "10 [µs]",
+              "explanation": "時間 = (距離 $\\times$ 2) / 光速 = (1,500 m $\\times$ 2) / 300,000,000 m/s = 0.00001 s = 10 µs。"
+            },
+            {
+              "type": "multiple_choice",
+              "questionText": "資料の演習問題（平成30年10月AM No16）で問われている計算に必要な値は、往復時間 65 [µs] と何ですか？",
+              "options": ["電波の周波数", "電波の速度（光速）", "レーダーの送信出力", "物標の大きさ"],
+              "correctAnswer": "電波の速度（光速）",
+              "explanation": "距離計算には「時間」と「速度」が必要です。"
+            },
+            {
+              "type": "fill_in_the_blank",
+              "questionText": "資料の令和3年後期 No32で問われている、同一方位で近接した2物標を識別する能力は [ ... ] です。",
+              "keywords": ["距離分解能"],
+              "explanation": "資料1ページ目の問題は、距離分解能の定義を問うものでした。"
+            },
+            {
+              "type": "multiple_choice",
+              "questionText": "65 [µs] は、0.000065 秒です。では、65 ミリ秒 (ms) は何秒ですか？",
+              "options": ["0.000065 秒", "0.065 秒", "0.0065 秒", "65 秒"],
+              "correctAnswer": "0.065 秒",
+              "explanation": "ミリ (m) は 1000分の1 (10^-3) なので、65 ms = 0.065 s です。マイクロ (µ) との単位の違いに注意してください。"
+            }
+        ];
+
+
+        /**
+         * 簡易的なLaTeX風文字列をHTMLにレンダリングする
+         */
+        function renderLatex(text) {
+            if (typeof text !== 'string') return text;
+            return text
+                .replace(/\$(.*?)\$/g, (match, content) => content) // $...$ を除去
+                .replace(/\\lambda/g, 'λ')
+                .replace(/\\pi/g, 'π')
+                .replace(/\\times/g, '×');
+        }
+
+        /**
+         * テスト問題を描画する
+         */
+        function loadQuestions() {
+            const container = document.getElementById('questions-container');
+            if (!container) return;
+
+            testQuestions.forEach((q, index) => {
+                const questionId = `q-card-${index}`;
+                const answerDisplayId = `q-ans-${index}`;
+                let inputHtml = '';
+
+                // 問題タイプに応じて入力欄を生成
+                if (q.type === 'multiple_choice') {
+                    const optionsHtml = q.options.map((option, i) => `
+                        <label class="flex items-center space-x-3 p-3 rounded-lg hover:bg-gray-100 cursor-pointer">
+                            <input type="radio" name="q-${index}" value="${renderLatex(option)}" class="form-radio h-5 w-5 text-purple-600">
+                            <span class="text-gray-700">${renderLatex(option)}</span>
+                        </label>
+                    `).join('');
+                    inputHtml = `<div class="space-y-2 mt-4">${optionsHtml}</div>`;
+                } else if (q.type === 'fill_in_the_blank') {
+                    inputHtml = `
+                        <div class="mt-4">
+                            <input type="text" id="q-input-${index}" 
+                                   class="w-full p-2 border border-gray-300 rounded-lg shadow-sm focus:ring-purple-500 focus:border-purple-500"
+                                   placeholder="解答を入力してください">
+                        </div>
+                    `;
+                }
+
+                // 質問カードのHTML
+                const questionCardHtml = `
+                    <div id="${questionId}" class="bg-white p-6 rounded-xl shadow-lg border-2 border-transparent transition-all duration-300">
+                        <h2 class="text-xl font-bold text-gray-800 mb-3">問題 ${index + 1}</h2>
+                        <p class="text-gray-700 mb-4 leading-relaxed">${renderLatex(q.questionText)}</p>
+                        
+                        ${inputHtml}
+
+                        <!-- 解答表示欄 (採点後に表示) -->
+                        <div id="${answerDisplayId}" class="hidden mt-5 pt-4 border-t border-gray-200 answer-display p-4 rounded-md">
+                            <!-- JSで内容を挿入 -->
+                        </div>
+                    </div>
+                `;
+                
+                container.innerHTML += questionCardHtml;
+            });
+        }
+
+        /**
+         * 採点処理
+         */
+        function gradeTest() {
+            let score = 0;
+            const totalQuestions = testQuestions.length;
+
+            testQuestions.forEach((q, index) => {
+                const card = document.getElementById(`q-card-${index}`);
+                const answerDisplay = document.getElementById(`q-ans-${index}`);
+                let isCorrect = false;
+                let answerHtml = '';
+
+                if (q.type === 'multiple_choice') {
+                    const selectedOption = document.querySelector(`input[name="q-${index}"]:checked`);
+                    const userAnswer = selectedOption ? selectedOption.value : null;
+                    const correctAnswer = renderLatex(q.correctAnswer);
+                    
+                    if (userAnswer === correctAnswer) {
+                        isCorrect = true;
+                    }
+                    answerHtml = `<strong class="text-gray-700">正解:</strong> <span class="font-bold">${correctAnswer}</span>`;
+
+                } else if (q.type === 'fill_in_the_blank') {
+                    const userInput = document.getElementById(`q-input-${index}`).value.trim().toLowerCase();
+                    // キーワードもLaTeX変換
+                    const renderedKeywords = q.keywords.map(k => renderLatex(k).toLowerCase());
+                    
+                    // ユーザーの回答が、変換後のキーワードのいずれかを含んでいれば正解
+                    if (userInput && renderedKeywords.some(keyword => userInput.includes(keyword))) {
+                        isCorrect = true;
+                    }
+                    answerHtml = `<strong class="text-gray-700">正解キーワード:</strong> <span class="font-bold">${renderedKeywords.join(', ')}</span>`;
+                }
+
+                // 正誤判定とスタイル適用
+                card.classList.remove('correct-card', 'incorrect-card');
+                if (isCorrect) {
+                    score++;
+                    card.classList.add('correct-card');
+                } else {
+                    card.classList.add('incorrect-card');
+                }
+
+                // 解答の表示
+                answerDisplay.innerHTML = answerHtml;
+                answerDisplay.classList.remove('hidden');
+            });
+
+            // スコアの表示
+            const scoreContainer = document.getElementById('score-container');
+            const scoreText = document.getElementById('score-text');
+            scoreText.textContent = `あなたのスコア: ${score} / ${totalQuestions} 点`;
+            scoreContainer.classList.remove('hidden');
+            
+            // 採点ボタンを無効化
+            document.getElementById('grade-button').disabled = true;
+            document.getElementById('grade-button').textContent = '採点済み';
+            document.getElementById('grade-button').classList.add('bg-gray-400', 'cursor-not-allowed');
+            document.getElementById('grade-button').classList.remove('bg-purple-600', 'hover:bg-purple-700');
+
+
+            // ページトップにスクロール
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        // ページ読み込み完了時に問題を描画
+        window.addEventListener('load', loadQuestions);
+
+        // 採点ボタンにイベントリスナーを設定
+        document.getElementById('grade-button').addEventListener('click', (e) => {
+            e.preventDefault(); // フォームの送信を防止
+            gradeTest();
+        });
+
+    </script>
+</body>
+</html>

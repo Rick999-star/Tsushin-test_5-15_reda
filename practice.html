@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>練習問題 - レーダー学習</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Noto Sans JP', sans-serif;
+            background-color: #f4f7f6;
+        }
+        .explanation {
+            background-color: #fdfdfd;
+            border-left: 4px solid #0ea5e9; /* sky-500 */
+        }
+    </style>
+</head>
+<body class="py-10 px-4">
+    <div class="max-w-3xl mx-auto">
+        <h1 class="text-3xl font-bold text-gray-800 mb-8 text-center">練習問題 (30問)</h1>
+        
+        <!-- 質問コンテナ -->
+        <div id="questions-container" class="space-y-6">
+            <!-- 質問はJSによってここに挿入されます -->
+        </div>
+
+        <!-- トップへ戻るリンク -->
+        <div class="text-center mt-12">
+            <a href="index.html"
+               class="inline-block bg-gray-600 text-white font-bold py-3 px-6 rounded-lg transition duration-300 hover:bg-gray-700 shadow-md">
+                トップページに戻る
+            </a>
+        </div>
+    </div>
+
+    <script>
+        // 練習問題データ (JSONから抽出)
+        const practiceQuestions = [
+            {
+              "type": "multiple_choice",
+              "questionText": "レーダからの方位が同じで、距離が近接した2つの物標を画面上で識別して表示できる物標間の最小距離を何と呼びますか？",
+              "options": ["最大探知距離", "最小探知距離", "方位分解能", "距離分解能"],
+              "correctAnswer": "距離分解能",
+              "explanation": "同一方位にある2つの物標を距離的に分離する能力を距離分解能と言います。資料1ページ目の定義です。"
+            },
+            {
+              "type": "multiple_choice",
+              "questionText": "レーダからの距離が同じで、方位が近接した2つの物標を識別できる最小の方位差を何と呼びますか？",
+              "options": ["距離分解能", "方位分解能", "最小探知距離", "角度分解能"],
+              "correctAnswer": "方位分解能",
+              "explanation": "同一距離にある2つの物標を方位（角度）で分離する能力を方位分解能と言います。"
+            },
+            {
+              "type": "fill_in_the_blank",
+              "questionText": "レーダー (RADAR) は、[ ... ] を発射し、物標からの反射波を受信することで、対象物の位置や速度などを検出する装置です。",
+              "keywords": ["電波", "マイクロ波", "電磁波"],
+              "explanation": "レーダーは電波（電磁波の一種）を使用して物体を探知します。"
+            },
+            {
+              "type": "multiple_choice",
+              "questionText": "パルスレーダーにおいて、パルス波が発射されてから物標による反射波が受信されるまでの時間が 65 [µs] であった。物標までの距離として最も近いものはどれですか？",
+              "options": ["4,875 [m]", "9,750 [m]", "19,500 [m]", "65,000 [m]"],
+              "correctAnswer": "9,750 [m]",
+              "explanation": "距離 = (光速 $\\times$ 時間) / 2 = (300,000,000 m/s $\\times$ 0.000065 s) / 2 = 9,750 m。資料の計算問題です。"
+            },
+            {
+              "type": "multiple_choice",
+              "questionText": "レーダーが検出できる最も遠い距離を何と呼びますか？",
+              "options": ["最小探知距離", "最大探知距離", "分解能", "有効射程"],
+              "correctAnswer": "最大探知距離",
+              "explanation": "レーダーが性能上、探知可能な最大の距離を指します。"
+            },
+            {
+              "type": "multiple_choice",
+              "questionText": "レーダーが検出できる最も近い距離を何と呼びますか？",
+              "options": ["最大探知距離", "近接限界距離", "最小探知距離", "距離分解能"],
+              "correctAnswer": "最小探知距離",
+              "explanation": "レーダーが性能上、探知可能な最短の距離を指します。"
+            },
+            {
+              "type": "fill_in_the_blank",
+              "questionText": "レーダーによる距離計算で、電波の往復時間を受信してから2で割る理由は、電波がレーダーと物標の間を [ ... ] しているためです。",
+              "keywords": ["往復", "行って帰って", "往復して"],
+              "explanation": "電波は発射されてから物標に当たり、戻ってくるまでの往復の時間を計測しているため、片道の距離を出すには2で割る必要があります。"
+            },
+            {
+              "type": "multiple_choice",
+              "questionText": "電波の速度（光速）は、秒速約何メートルですか？",
+              "options": ["300,000 m/s", "3,000,000 m/s", "30,000,000 m/s", "300,000,000 m/s"],
+              "correctAnswer": "300,000,000 m/s",
+              "explanation": "電波の速度は光速と同じで、約 3$\\times$10^8 m/s（秒速3億メートル）です。"
+            },
+            {
+              "type": "fill_in_the_blank",
+              "questionText": "電波の速度は光速と同じであり、周波数には [ ... ] しません。",
+              "keywords": ["依存", "よらない", "左右されない"],
+              "explanation": "真空中（または空気中）における電波の速度は周波数に依存せず一定（光速）です。"
+            },
+            {
+              "type": "multiple_choice",
+              "questionText": "パルスレーダーで、物標までの距離を計算するために必要な2つの主要な値は何ですか？",
+              "options": ["電波の周波数とパルス幅", "電波の往復時間と電波の速度", "アンテナの大きさと送信出力", "方位分解能と距離分解能"],
+              "correctAnswer": "電波の往復時間と電波の速度",
+              "explanation": "距離 = (速度 $\\times$ 時間) / 2 の式で計算されるため、往復時間と電波の速度（光速）が必要です。"
+            },
+            {
+              "type": "multiple_choice",
+              "questionText": "1マイクロ秒 (µs) は何秒ですか？",
+              "options": ["100万分の1秒 (10^-6秒)", "1000分の1秒 (10^-3秒)", "10億分の1秒 (10^-9秒)", "100分の1秒 (10^-2秒)"],
+              "correctAnswer": "100万分の1秒 (10^-6秒)",
+              "explanation": "マイクロ(µ)は100万分の1 (10^-6) を示す接頭語です。"
+            },
+            {
+              "type": "fill_in_the_blank",
+              "questionText": "距離分解能は、主にパルスレーダーの [ ... ] によって決まります。",
+              "keywords": ["パルス幅", "パルス長", "パルスの長さ"],
+              "explanation": "パルス幅が短い（パルスが細い）ほど、近い2つの物体を分離できるため、距離分解能は良くなります（値は小さくなります）。"
+            },
+            {
+              "type": "fill_in_the_blank",
+              "questionText": "方位分解能は、主にレーダーアンテナの [ ... ] によって決まります。",
+              "keywords": ["ビーム幅", "ビームの幅", "水平ビーム幅"],
+              "explanation": "ビーム幅が狭い（ビームが鋭い）ほど、同じ距離で角度が近い2つの物体を分離できるため、方位分解能は良くなります（値は小さくなります）。"
+            },
+            {
+              "type": "multiple_choice",
+              "questionText": "パルスレーダーのパルス幅を短くすると、距離分解能はどうなりますか？",
+              "options": ["良くなる（値が小さくなる）", "悪くなる（値が大きくなる）", "変化しない", "方位分解能が良くなる"],
+              "correctAnswer": "良くなる（値が小さくなる）",
+              "explanation": "パルス幅が短いほど、より近接した2つの物標を分離して認識できます。"
+            },
+            {
+              "type": "multiple_choice",
+              "questionText": "レーダーアンテナのビーム幅を狭くすると、方位分解能はどうなりますか？",
+              "options": ["良くなる（値が小さくなる）", "悪くなる（値が大きくなる）", "変化しない", "距離分解能が良くなる"],
+              "correctAnswer": "良くなる（値が小さくなる）",
+              "explanation": "ビームが鋭いほど、より角度的に近い2つの物標を分離して認識できます。"
+            },
+            {
+              "type": "multiple_choice",
+              "questionText": "パルスレーダーにおいて、電波の往復時間が 100 [µs] であった場合、物標までの距離はいくらですか？",
+              "options": ["10,000 [m]", "15,000 [m]", "30,000 [m]", "100,000 [m]"],
+              "correctAnswer": "15,000 [m]",
+              "explanation": "距離 = (300,000,000 m/s $\\times$ 0.000100 s) / 2 = 15,000 m。"
+            },
+            {
+              "type": "multiple_choice",
+              "questionText": "パルスレーダーにおいて、電波の往復時間が 20 [µs] であった場合、物標までの距離はいくらですか？",
+              "options": ["1,500 [m]", "3,000 [m]", "6,000 [m]", "20,000 [m]"],
+              "correctAnswer": "3,000 [m]",
+              "explanation": "距離 = (300,000,000 m/s $\\times$ 0.000020 s) / 2 = 3,000 m。"
+            },
+            {
+              "type": "fill_in_the_blank",
+              "questionText": "パルスレーダーにおいて、電波の往復時間が 10 [µs] であった場合、物標までの距離は [ ... ] [m] です。",
+              "keywords": ["1500", "1,500"],
+              "explanation": "距離 = (300,000,000 m/s $\\times$ 0.000010 s) / 2 = 1,500 m。"
+            },
+            {
+              "type": "multiple_choice",
+              "questionText": "物標までの距離が 30,000 [m] (30 km) である場合、電波の往復時間はいくらですか？",
+              "options": ["100 [µs]", "150 [µs]", "200 [µs]", "300 [µs]"],
+              "correctAnswer": "200 [µs]",
+              "explanation": "時間 = (距離 $\\times$ 2) / 光速 = (30,000 m $\\times$ 2) / 300,000,000 m/s = 0.0002 s = 200 µs。"
+            },
+            {
+              "type": "multiple_choice",
+              "questionText": "物標までの距離が 9,750 [m] である場合、電波の往復時間はいくらですか？",
+              "options": ["32.5 [µs]", "65 [µs]", "130 [µs]", "97.5 [µs]"],
+              "correctAnswer": "65 [µs]",
+              "explanation": "時間 = (距離 $\\times$ 2) / 光速 = (9,750 m $\\times$ 2) / 300,000,000 m/s = 0.000065 s = 65 µs。資料の逆算問題です。"
+            },
+            {
+              "type": "fill_in_the_blank",
+              "questionText": "物標までの距離が 15,000 [m] (15 km) である場合、電波の往復時間は [ ... ] [µs] です。",
+              "keywords": ["100"],
+              "explanation": "時間 = (距離 $\\times$ 2) / 光速 = (15,000 m $\\times$ 2) / 300,000,000 m/s = 0.0001 s = 100 µs。"
+            },
+            {
+              "type": "multiple_choice",
+              "questionText": "レーダーの性能を表す「分解能」が「良い（高い）」とは、一般的にその示す値がどうなることですか？",
+              "options": ["値が大きくなる", "値が小さくなる", "値が0になる", "値が変化しない"],
+              "correctAnswer": "値が小さくなる",
+              "explanation": "分解能は「どれだけ小さい差を識別できるか」を示すため、値が小さい（例：10mより5m）ほど性能が良いとされます。"
+            },
+            {
+              "type": "fill_in_the_blank",
+              "questionText": "「RADAR」という言葉は「RAdio [ ... ] And Ranging」の略です。",
+              "keywords": ["Detection", "detection", "DETECTION"],
+              "explanation": "RADARは「Radio Detection And Ranging」（無線による検知と測距）の頭文字をとったものです。"
+            },
+            {
+              "type": "fill_in_the_blank",
+              "questionText": "「RADAR」という言葉は「RAdio Detection And [ ... ]」の略です。",
+              "keywords": ["Ranging", "ranging", "RANGING"],
+              "explanation": "RADARは「Radio Detection And Ranging」（無線による検知と測距）の頭文字をとったものです。"
+            },
+            {
+              "type": "multiple_choice",
+              "questionText": "パルスレーダーの最小探知距離は、主に何によって制限されますか？",
+              "options": ["送信出力の強さ", "アンテナのビーム幅", "パルス幅（と送受信切替時間）", "電波の周波数"],
+              "correctAnswer": "パルス幅（と送受信切替時間）",
+              "explanation": "送信パルスを発射している間は受信ができないため、パルス幅が広いほど、近すぎる物標（パルスが戻る前に送信が終わらない）は探知できません。"
+            },
+            {
+              "type": "multiple_choice",
+              "questionText": "パルスレーダーの最大探知距離に影響を与える主な要因でないものはどれですか？",
+              "options": ["送信出力", "アンテナの利得（大きさ）", "受信機の感度", "方位分解能"],
+              "correctAnswer": "方位分解能",
+              "explanation": "最大探知距離は、電波がどれだけ遠くまで届き、弱い反射波を捉えられるか（送信出力、アンテナ性能、受信機感度）で決まります。方位分解能は探知距離とは別の性能指標です。"
+            },
+            {
+              "type": "fill_in_the_blank",
+              "questionText": "電波の速度は、秒速約 [ ... ] km（キロメートル）です。",
+              "keywords": ["30万", "300000", "300,000"],
+              "explanation": "秒速3億メートル (300,000,000 m/s) は、秒速30万キロメートル (300,000 km/s) に相当します。"
+            },
+            {
+              "type": "multiple_choice",
+              "questionText": "パルスレーダーにおいて、電波の往復時間が 40 [µs] であった場合、物標までの距離はいくらですか？",
+              "options": ["3,000 [m]", "6,000 [m]", "12,000 [m]", "4,000 [m]"],
+              "correctAnswer": "6,000 [m]",
+              "explanation": "距離 = (300,000,000 m/s $\\times$ 0.000040 s) / 2 = 6,000 m。"
+            },
+            {
+              "type": "fill_in_the_blank",
+              "questionText": "物標までの距離が 2,400 [m] である場合、電波の往復時間は [ ... ] [µs] です。",
+              "keywords": ["16"],
+              "explanation": "時間 = (距離 $\\times$ 2) / 光速 = (2,400 m $\\times$ 2) / 300,000,000 m/s = 0.000016 s = 16 µs。"
+            },
+            {
+              "type": "multiple_choice",
+              "questionText": "「物標」とは、レーダーの文脈において何を指しますか？",
+              "options": ["レーダー本体", "探知対象となる物体（船、航空機など）", "レーダー画面の表示", "電波のこと"],
+              "correctAnswer": "探知対象となる物体（船、航空機など）",
+              "explanation": "物標（ぶっぴょう）とは、レーダーで探知しようとするターゲット（物体）を指す用語です。"
+            }
+        ];
+
+        /**
+         * 簡易的なLaTeX風文字列をHTMLにレンダリングする
+         * $...$ を除去
+         * \lambda -> λ
+         * \pi -> π
+         * \times -> ×
+         */
+        function renderLatex(text) {
+            if (typeof text !== 'string') return text;
+            return text
+                .replace(/\$(.*?)\$/g, (match, content) => content) // $...$ を除去
+                .replace(/\\lambda/g, 'λ')
+                .replace(/\\pi/g, 'π')
+                .replace(/\\times/g, '×');
+        }
+
+        /**
+         * 練習問題を描画する
+         */
+        function loadQuestions() {
+            const container = document.getElementById('questions-container');
+            if (!container) return;
+
+            practiceQuestions.forEach((q, index) => {
+                // 4択問題のみを対象
+                if (q.type !== 'multiple_choice') return;
+
+                const questionId = `q-${index}`;
+                const answerId = `ans-${index}`;
+                const toggleButtonId = `btn-${index}`;
+
+                // 選択肢のHTMLを生成
+                const optionsHtml = q.options.map((option, i) => `
+                    <div class="p-3 border rounded-lg bg-gray-50">
+                        ${renderLatex(option)}
+                    </div>
+                `).join('');
+
+                // 質問カードのHTML
+                const questionCardHtml = `
+                    <div class="bg-white p-6 rounded-xl shadow-lg">
+                        <h2 class="text-xl font-bold text-gray-800 mb-3">問題 ${index + 1}</h2>
+                        <p class="text-gray-700 mb-5 leading-relaxed">${renderLatex(q.questionText)}</p>
+                        
+                        <div class="space-y-3 mb-5">
+                            ${optionsHtml}
+                        </div>
+
+                        <button id="${toggleButtonId}" 
+                                data-target="${answerId}"
+                                class="inline-block bg-blue-500 text-white font-semibold py-2 px-4 rounded-lg transition duration-300 hover:bg-blue-600">
+                            解答・解説を表示
+                        </button>
+
+                        <div id="${answerId}" class="hidden mt-5 pt-4 border-t border-gray-200 explanation p-4 rounded-md">
+                            <p class="mb-2">
+                                <strong class="text-blue-600">正解:</strong>
+                                <span class="font-bold">${renderLatex(q.correctAnswer)}</span>
+                            </p>
+                            <p>
+                                <strong class="text-blue-600">解説:</strong>
+                                ${renderLatex(q.explanation)}
+                            </p>
+                        </div>
+                    </div>
+                `;
+                
+                container.innerHTML += questionCardHtml;
+            });
+
+            // イベントリスナーを設定
+            attachToggleListeners();
+        }
+
+        /**
+         * 「解答・解説を表示/隠す」ボタンにイベントリスナーを設定
+         */
+        function attachToggleListeners() {
+            const toggleButtons = document.querySelectorAll('[data-target]');
+            toggleButtons.forEach(button => {
+                button.addEventListener('click', () => {
+                    const targetId = button.getAttribute('data-target');
+                    const targetElement = document.getElementById(targetId);
+                    
+                    if (targetElement) {
+                        const isHidden = targetElement.classList.toggle('hidden');
+                        if (isHidden) {
+                            button.textContent = '解答・解説を表示';
+                            button.classList.remove('bg-gray-500', 'hover:bg-gray-600');
+                            button.classList.add('bg-blue-500', 'hover:bg-blue-600');
+                        } else {
+                            button.textContent = '解答・解説を隠す';
+                            button.classList.remove('bg-blue-500', 'hover:bg-blue-600');
+                            button.classList.add('bg-gray-500', 'hover:bg-gray-600');
+                        }
+                    }
+                });
+            });
+        }
+
+        // ページ読み込み完了時に問題を描画
+        window.addEventListener('load', loadQuestions);
+
+    </script>
+</body>
+</html>
